@@ -3862,7 +3862,8 @@ html body .universe > .chapter--wish {
       events: data.events.map(function (e) {
         var o = {};
         for (var k in e) { o[k] = e[k]; }
-        o.t = half(e.t);
+        // 翻页/前后台事件按秒取整，其余事件保持 30 秒口径
+        o.t = (e.type === 'page' || e.type === 'vis') ? Math.round(e.t / 1000) * 1000 : half(e.t);
         return o;
       })
     };
@@ -10593,6 +10594,23 @@ body.is-hand .site-header,body.is-hand .page-nav,body.is-hand .music-dock,body.i
   window.addEventListener('message', function (ev) {
     if (ev.data === 'camera:on') { log('camera', { on: true }); }
     else if (ev.data === 'camera:off') { log('camera', { on: false }); }
+  });
+  // 翻页：监听两幕导航按钮的 aria-current，记录进入第几幕（不改动原翻页逻辑）
+  var navOne = document.getElementById('nav-one');
+  var navTwo = document.getElementById('nav-two');
+  function activePage() {
+    return (navTwo && navTwo.getAttribute('aria-current') === 'page') ? 2 : 1;
+  }
+  var knownPage = activePage();
+  var pageMO = new MutationObserver(function () {
+    var p = activePage();
+    if (p !== knownPage) { knownPage = p; log('page', { page: p }); }
+  });
+  if (navOne) { pageMO.observe(navOne, { attributes: true, attributeFilter: ['aria-current'] }); }
+  if (navTwo) { pageMO.observe(navTwo, { attributes: true, attributeFilter: ['aria-current'] }); }
+  // 前后台切换：用于在每页停留里扣除挂在后台的时间
+  document.addEventListener('visibilitychange', function () {
+    log('vis', { hidden: document.hidden });
   });
 })();
 </script>
