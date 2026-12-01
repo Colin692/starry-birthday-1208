@@ -3799,6 +3799,7 @@ html body .universe > .chapter--wish {
     if (typeof d.resets !== 'number') { d.resets = 0; }
     d.deviceId = deviceId;
     if (!d.env) { d.env = env; }
+    else { for (var ek in env) { if (!(ek in d.env)) { d.env[ek] = env[ek]; } } }
     return d;
   }
   var data = ensure();
