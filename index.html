@@ -3782,7 +3782,9 @@ html body .universe > .chapter--wish {
       mobile: /Mobi|Android|iPhone|iPad|iPod/i.test(ua) || coarse,
       screen: window.screen ? (screen.width + 'x' + screen.height) : '',
       lang: navigator.language || '',
-      ua: ua.slice(0, 120)
+      ua: ua.slice(0, 120),
+      origin: location.origin || '',
+      path: (location.pathname || '').slice(0, 100)
     };
   }
   var env = readEnv();
@@ -10548,5 +10550,39 @@ body.is-hand .site-header,body.is-hand .page-nav,body.is-hand .music-dock,body.i
   <p class="hand-status" id="hand-status">正在点亮指尖的星河…</p>
 
 </div>
+<script>
+(function () {
+  function log(type, extra) {
+    if (window.__logEvent) { window.__logEvent(type, extra || {}); }
+  }
+  // 解锁事件：data-state 变为 full 时记一次
+  var unlocked = false;
+  function syncUnlock() {
+    if (!unlocked && document.documentElement.getAttribute('data-state') === 'full') {
+      unlocked = true;
+      log('unlock', { via: 'gate' });
+    }
+  }
+  syncUnlock();
+  new MutationObserver(syncUnlock).observe(document.documentElement, {
+    attributes: true, attributeFilter: ['data-state']
+  });
+  // 点击委托：捕获阶段，保证即使其它脚本拦截也能记录
+  document.addEventListener('click', function (ev) {
+    var el = ev.target && ev.target.closest ? ev.target.closest('button') : null;
+    if (!el) { return; }
+    var on = el.getAttribute('aria-pressed') === 'true';
+    if (el.id === 'letter-open') { log('letter-open'); }
+    else if (el.id === 'wish-btn') { log('wish'); }
+    else if (el.id === 'snow-btn') { log('effect', { kind: 'snow', on: on }); }
+    else if (el.id === 'meteor-btn') { log('effect', { kind: 'meteor', on: on }); }
+    else if (el.id === 'orbits-btn') { log('effect', { kind: 'orbits', on: on }); }
+    else if (el.classList.contains('music-btn')) {
+      var track = el.getAttribute('data-track') || 'toggle';
+      log('music', { track: track, on: el.getAttribute('aria-pressed') === 'true' });
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
