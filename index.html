@@ -3808,7 +3808,7 @@ html body .universe > .chapter--wish {
     return d;
   }
   var data = ensure();
-  var visit = { id: data.visits.length + 1, start: Date.now(), end: null, duration: 0, beats: 0, state: document.documentElement.getAttribute('data-state') };
+  var visit = { id: data.visits.length + 1, start: Date.now(), end: null, duration: 0, beats: 0, entered: false, state: document.documentElement.getAttribute('data-state') };
   data.visits.push(visit);
   save(data);
 
@@ -3818,9 +3818,26 @@ html body .universe > .chapter--wish {
   var stateMO = new MutationObserver(syncState);
   stateMO.observe(document.documentElement, { attributes: true, attributeFilter: ['data-state'] });
 
+  // “真正进入”信号：主程序 init 完成后才会给 body 加 is-ready。
+  // 文件没下完、主脚本没跑时它永远不会出现，据此区分“卡在加载没进来”。
+  function markEntered() {
+    if (visit.entered) { return; }
+    if (document.body && document.body.classList.contains('is-ready')) { visit.entered = true; }
+  }
+  function initEnteredWatch() {
+    markEntered();
+    if (document.body) {
+      new MutationObserver(markEntered).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    }
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initEnteredWatch, { once: true });
+  } else { initEnteredWatch(); }
+
   // 更新本次访问的内存字段
   function touch() {
     syncState();
+    markEntered();
     visit.end = Date.now();
     visit.duration = visit.end - visit.start;
     visit.beats++;
@@ -3854,9 +3871,10 @@ html body .universe > .chapter--wish {
         return {
           id: v.id,
           state: v.state || null,
-          start: half(v.start),
-          end: v.end ? half(v.end) : null,
-          duration: Math.round(v.duration / 30000) * 30000
+          entered: v.entered === true,
+          start: Math.round(v.start / 1000) * 1000,
+          end: v.end ? Math.round(v.end / 1000) * 1000 : null,
+          duration: Math.round(v.duration / 1000) * 1000
         };
       }),
       events: data.events.map(function (e) {
