@@ -3786,7 +3786,8 @@ html body .universe > .chapter--wish {
       mobile: /Mobi|Android|iPhone|iPad|iPod/i.test(ua) || coarse,
       screen: window.screen ? (screen.width + 'x' + screen.height) : '',
       lang: navigator.language || '',
-      ua: ua.slice(0, 120),
+      ua: ua.slice(0, 220),
+      wechat: /MicroMessenger/i.test(ua),
       origin: location.origin || '',
       path: (location.pathname || '').slice(0, 100),
       debug: isDebug()
