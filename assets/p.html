@@ -223,6 +223,39 @@ body.is-ready .boot-veil {
   letter-spacing: 0.32em;
 }
 
+/* ===== VV22：右上角加载进度（里程碑驱动，只增不减） ===== */
+.load-progress{
+  position:fixed; top:0; right:0; z-index:501;
+  padding:calc(22px + env(safe-area-inset-top,0px)) calc(28px + env(safe-area-inset-right,0px)) 0 0;
+  display:flex; flex-direction:column; align-items:flex-end; gap:7px;
+  color:var(--moon-soft);
+  opacity:0; transform:translateY(-6px);
+  transition:opacity .5s ease, transform .5s ease;
+  pointer-events:none;
+}
+.load-progress.is-in{opacity:.94; transform:none;}
+.load-progress.is-out{opacity:0; transform:translateY(-6px);}
+.load-progress__label{
+  font-family:var(--font-sans);
+  font-size:10px; letter-spacing:.34em; text-transform:uppercase;
+  color:var(--faint);
+}
+.load-progress__num{
+  font-family:var(--font-latin);
+  font-size:30px; line-height:1; font-weight:500; font-style:normal;
+  letter-spacing:.02em; font-variant-numeric:tabular-nums;
+  text-shadow:0 0 24px rgba(180,160,255,.35);
+}
+.load-progress__num small{font-size:.46em; letter-spacing:.05em; margin-left:2px; color:var(--faint);}
+.load-progress__track{width:120px; height:1px; background:var(--whisper); position:relative; overflow:hidden;}
+.load-progress__fill{position:absolute; top:0; bottom:0; left:0; right:100%;
+  background:linear-gradient(90deg,var(--periwinkle),var(--gold-soft)); transition:right .25s linear;}
+@media (max-width:640px){
+  .load-progress{padding:calc(18px + env(safe-area-inset-top,0px)) calc(20px + env(safe-area-inset-right,0px)) 0 0;}
+  .load-progress__num{font-size:26px;}
+  .load-progress__track{width:96px;}
+}
+
 @keyframes boot-fallback {
   to {
     opacity: 0;
@@ -4097,6 +4130,66 @@ html body .universe > .chapter--wish {
 </script>
 </head>
 <body data-state="partial">
+<script>
+/* VV22：右上角加载进度。里程碑驱动，数值只增不减；body 出现 is-ready 时冲到 100 并淡出。 */
+(function () {
+  try {
+    var lp = document.createElement('div');
+    lp.className = 'load-progress';
+    lp.setAttribute('aria-hidden', 'true');
+    lp.innerHTML =
+      '<span class="load-progress__label">Loading</span>' +
+      '<span class="load-progress__num"><span class="load-progress__value">0</span><small>%</small></span>' +
+      '<span class="load-progress__track"><span class="load-progress__fill"></span></span>';
+    document.body.appendChild(lp);
+    var valueEl = lp.querySelector('.load-progress__value');
+    var fillEl = lp.querySelector('.load-progress__fill');
+    var cur = 0, cap = 14, done = false, finished = false;
+    function paint(v) {
+      var r = Math.round(v);
+      valueEl.textContent = String(r);
+      fillEl.style.right = (100 - r) + '%';
+    }
+    function setCap(v) { if (v > cap) cap = v; }
+    function loop() {
+      requestAnimationFrame(loop);
+      if (done) return;
+      var diff = cap - cur;
+      if (diff <= 0.35) { cur = cap; } else { cur += diff * 0.08; }
+      if (cur > cap) cur = cap;
+      paint(cur);
+    }
+    function finish() {
+      if (finished) return;
+      finished = true; done = true;
+      var rush = setInterval(function () {
+        cur += (100 - cur) * 0.18;
+        if (cur >= 99.6) {
+          cur = 100; paint(100); clearInterval(rush);
+          setTimeout(function () {
+            lp.classList.add('is-out');
+            setTimeout(function () { if (lp.parentNode) lp.remove(); }, 700);
+          }, 260);
+        } else { paint(cur); }
+      }, 16);
+    }
+    requestAnimationFrame(function () { lp.classList.add('is-in'); paint(0); });
+    requestAnimationFrame(loop);
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', function () { setCap(62); }, { once: true });
+    } else { setCap(62); }
+    window.addEventListener('load', function () { setCap(88); }, { once: true });
+    if (document.body.classList.contains('is-ready')) { finish(); }
+    var mo = new MutationObserver(function () {
+      if (document.body.classList.contains('is-ready')) { mo.disconnect(); finish(); }
+    });
+    mo.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    /* 兜底：极端情况下 8 秒强制结束，避免一直挂着 */
+    setTimeout(finish, 8000);
+  } catch (e) { /* 静默失败，不影响主页面 */ }
+}());
+</script>
+
   <div class="boot-veil" aria-hidden="true">
     <div class="boot-veil__mark">
       <span class="boot-veil__date">12.08</span>
